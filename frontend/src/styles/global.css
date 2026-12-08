@@ -1,0 +1,164 @@
+@import "tailwindcss";
+@import "@fontsource-variable/schibsted-grotesk";
+@import "@fontsource-variable/schibsted-grotesk/wght-italic.css";
+
+@theme {
+    --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+    --color-bg: #0d0d0d;
+    --color-panel: #141414;
+    --color-hover: #1a1a1a;
+    --color-raised: #1c1c1c;
+    --color-line: #262626;
+    --color-edge: #2e2e2e;
+    --color-strong: #444444;
+    --color-ink: #d4d4d4;
+    --color-dim: #989898;
+}
+
+html {
+    color-scheme: dark;
+}
+
+body {
+    @apply bg-bg font-sans text-ink antialiased;
+}
+
+::selection {
+    background: #d4d4d4;
+    color: #0d0d0d;
+}
+
+:focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+
+section {
+    scroll-margin-top: 2rem;
+}
+
+.backdrop {
+    @apply pointer-events-none fixed inset-0;
+    mask-image: linear-gradient(
+        to right,
+        #000 calc(50% - 560px),
+        rgb(0 0 0 / 0.2) calc(50% - 340px),
+        rgb(0 0 0 / 0.2) calc(50% + 340px),
+        #000 calc(50% + 560px)
+    );
+}
+
+.card {
+    @apply rounded border border-line bg-panel shadow-[0_0_10px_rgba(0,0,0,0.39)];
+}
+
+.lift {
+    position: relative;
+    transition:
+        translate 0.2s ease-out,
+        background-color 0.2s,
+        border-color 0.2s,
+        box-shadow 0.2s,
+        color 0.2s;
+}
+@media (hover: hover) {
+    .lift:hover {
+        @apply border-strong bg-hover shadow-[0_0_30px_rgba(0,0,0,0.44)];
+        translate: 0 -5px;
+    }
+    .lift:hover::before {
+        content: "";
+        position: absolute;
+        inset: 100% 0 auto;
+        height: 6px;
+    }
+}
+
+.job-points {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition:
+        grid-template-rows 0.3s ease-out,
+        visibility 0.3s;
+}
+[data-job]:has([aria-expanded="true"]) .job-points {
+    grid-template-rows: 1fr;
+    visibility: visible;
+}
+.chevron {
+    transition: rotate 0.3s ease-out;
+}
+[data-job]:has([aria-expanded="true"]) .chevron {
+    rotate: 180deg;
+}
+
+.intro {
+    display: grid;
+    grid-template: "photo name" 1fr "photo place" 1fr "menu menu" auto "text text" auto / auto 1fr;
+    column-gap: 1.25rem;
+    row-gap: 0.375rem;
+}
+.intro h1 {
+    align-self: end;
+}
+.intro nav + p {
+    align-self: start;
+}
+.intro nav {
+    margin-top: 1rem;
+}
+.intro nav + p + p {
+    margin-top: 0.75rem;
+}
+@media (min-width: 640px) {
+    .intro {
+        grid-template: "name menu menu" auto "place place photo" auto "text text photo" 1fr / 1fr auto 6rem;
+        column-gap: 2rem;
+        row-gap: 0.75rem;
+    }
+    .intro h1,
+    .intro nav {
+        align-self: center;
+    }
+    .intro nav {
+        margin-top: 0;
+        justify-self: end;
+    }
+    .intro nav + p + p {
+        margin-top: 0;
+    }
+}
+
+.section-title {
+    @apply flex items-center gap-1.5 leading-[21px] text-dim;
+}
+
+.btn {
+    @apply inline-flex items-center gap-1.5 rounded border border-edge bg-raised px-2.5 py-1 text-[13.5px] font-medium text-dim transition-colors hover:border-strong hover:text-ink;
+}
+
+.icon-link {
+    @apply inline-flex items-center gap-1.5 text-[14.5px] text-ink transition-colors hover:text-white;
+}
+.icon-link span {
+    @apply underline decoration-dim underline-offset-[5px];
+}
+
+.thread {
+    @apply relative;
+}
+.thread::before {
+    content: "";
+    @apply absolute top-6 bottom-0 left-[9.5px] -z-10 w-px bg-line;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition-duration: 0s !important;
+    }
+    .lift:hover {
+        translate: none;
+    }
+}
