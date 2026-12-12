@@ -1,0 +1,48 @@
+---
+import type { CollectionEntry } from "astro:content";
+import Icon from "./Icon.astro";
+import ProjectMedia from "./ProjectMedia.astro";
+
+interface Props {
+    project: CollectionEntry<"projects">;
+}
+
+const { project } = Astro.props;
+const { title, summary, stack, size, liveUrl, repoUrl } = project.data;
+const links = [
+    repoUrl && { label: "Source Code", href: repoUrl },
+    liveUrl && { label: liveUrl.includes("npmjs.com") ? "npm" : "Live Site", href: liveUrl },
+].filter((link) => !!link);
+---
+
+<article
+    class:list={[
+        "card flex flex-col gap-5 p-4 sm:p-6",
+        size === "wide" && "sm:col-span-2 sm:grid sm:grid-cols-2 sm:gap-6",
+    ]}
+>
+    <ProjectMedia project={project} />
+    <div class="flex flex-1 flex-col">
+        <h3 class="font-semibold">{title}</h3>
+        <p class="mt-1 leading-[21px] text-dim">{summary}</p>
+        <ul class="mt-2.5 flex flex-wrap gap-1.5" aria-label="Built with">
+            {
+                stack.map((item) => (
+                    <li class="rounded border border-edge bg-raised px-1.5 py-[3px] text-[12.8px] leading-[19px] text-dim">
+                        {item}
+                    </li>
+                ))
+            }
+        </ul>
+        <div class="mt-auto flex flex-wrap gap-2 pt-4">
+            {
+                links.map(({ label, href }) => (
+                    <a class="btn" href={href} target="_blank" rel="noopener" aria-label={`${label}: ${title}`}>
+                        {label}
+                        <Icon name="external" size={14} />
+                    </a>
+                ))
+            }
+        </div>
+    </div>
+</article>

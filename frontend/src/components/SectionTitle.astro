@@ -1,0 +1,16 @@
+---
+import type { ComponentProps } from "astro/types";
+import Icon from "./Icon.astro";
+
+interface Props {
+    id: string;
+    icon: ComponentProps<typeof Icon>["name"];
+}
+
+const { id, icon } = Astro.props;
+---
+
+<h2 id={id} class="section-title">
+    <span class="flex w-5 justify-center"><Icon name={icon} /></span>
+    <slot />
+</h2>

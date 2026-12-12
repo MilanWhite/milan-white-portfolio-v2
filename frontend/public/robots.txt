@@ -1,4 +1,4 @@
 User-agent: *
-Disallow:
+Allow: /
 
-Sitemap: https://www.milanwhite.com
+Sitemap: https://www.milanwhite.com/sitemap-index.xml

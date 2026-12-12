@@ -1,0 +1,50 @@
+---
+import { Image, getImage } from "astro:assets";
+import type { CollectionEntry } from "astro:content";
+import ProjectVideo from "./ProjectVideo";
+
+interface Props {
+    project: CollectionEntry<"projects">;
+}
+
+const { project } = Astro.props;
+const { cover, coverAlt, coverFit, coverBackground, size } = project.data;
+
+const videos = import.meta.glob<string>("../content/projects/*/demo.{mp4,webm}", {
+    eager: true,
+    query: "?url",
+    import: "default",
+});
+const video = Object.entries(videos).find(([path]) =>
+    path.includes(`/projects/${project.id}/`),
+)?.[1];
+const poster = video ? (await getImage({ src: cover, width: 1200 })).src : "";
+---
+
+<div
+    class:list={[
+        "relative w-full shrink-0 overflow-hidden rounded-md border border-[#303030]",
+        size === "wide" && coverFit === "cover" ? "aspect-[8/7]" : "aspect-[16/9]",
+        size === "wide" && "sm:aspect-auto sm:h-full",
+    ]}
+    style={`background:${coverBackground}`}
+>
+    {
+        video ? (
+            <ProjectVideo client:visible src={video} poster={poster} label={coverAlt} />
+        ) : (
+            <Image
+                src={cover}
+                alt={coverAlt}
+                widths={[400, 800, 1200]}
+                quality="max"
+                sizes="(min-width: 640px) 290px, calc(100vw - 82px)"
+                loading="lazy"
+                class:list={[
+                    "absolute inset-0 h-full w-full",
+                    coverFit === "contain" ? "object-contain p-3" : "object-cover",
+                ]}
+            />
+        )
+    }
+</div>

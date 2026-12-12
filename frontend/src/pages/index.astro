@@ -1,0 +1,174 @@
+---
+import { Image } from "astro:assets";
+import { getCollection } from "astro:content";
+import Base from "../layouts/Base.astro";
+import GitHubChart from "../components/GitHubChart";
+import Icon from "../components/Icon.astro";
+import JobCard from "../components/JobCard.astro";
+import ProjectCard from "../components/ProjectCard.astro";
+import SectionTitle from "../components/SectionTitle.astro";
+import { education, experience, site, techStack } from "../data/site";
+import { getContributions } from "../lib/github";
+import me from "../assets/me.webp";
+
+const projects = (await getCollection("projects", ({ data }) => !data.draft)).sort(
+    (a, b) => a.data.order - b.data.order,
+);
+const contributions = await getContributions(site.githubUser);
+
+const nav = ["Experience", "Projects", "Technologies", "Contact"];
+---
+
+<Base title={`${site.name} | ${site.headline}`} description={site.description}>
+    <header class="pt-9 sm:pt-[60px]">
+        <div class="intro">
+            <h1 class="text-2xl font-semibold [grid-area:name] sm:text-xl">{site.name}</h1>
+            <nav class="flex flex-wrap justify-between gap-x-3 gap-y-1 text-[14.5px] text-dim [grid-area:menu] sm:gap-x-5" aria-label="Sections">
+                {
+                    nav.map((name) => (
+                        <a class="transition-colors hover:text-ink" href={`#${name.toLowerCase()}`}>
+                            {name}
+                        </a>
+                    ))
+                }
+            </nav>
+            <p class="flex items-center gap-1 text-[14.5px] text-dim [grid-area:place]">
+                <span class="flex justify-center sm:w-5"><Icon name="pin" size={14} /></span>
+                {site.location}
+            </p>
+            <p class="leading-relaxed [grid-area:text]">
+                {site.headline}, studying Computer Science (co-op) and Statistics @ <a
+                    class="border-b border-dim pb-px transition-colors hover:border-ink"
+                    href={site.school.url} target="_blank" rel="noopener">{site.school.name}</a
+                >.
+            </p>
+            <Image
+                src={me}
+                alt="Milan White"
+                width={336}
+                height={336}
+                quality="high"
+                loading="eager"
+                class="size-28 rounded-md border border-line object-cover [grid-area:photo] sm:size-24"
+            />
+        </div>
+        <p class="mt-4 leading-[30px]">{site.intro}</p>
+
+        <div class="mt-6 flex flex-wrap gap-x-5 gap-y-2">
+            {
+                site.email && (
+                    <a class="icon-link" href={`mailto:${site.email}`}>
+                        <span>Email</span>
+                        <Icon name="mail" size={13} />
+                    </a>
+                )
+            }
+            <a class="icon-link" href={site.github} target="_blank" rel="noopener">
+                <span>GitHub</span>
+                <Icon name="github" size={13} />
+            </a>
+            <a class="icon-link" href={site.linkedin} target="_blank" rel="noopener">
+                <span>LinkedIn</span>
+                <Icon name="linkedin" size={13} />
+            </a>
+        </div>
+    </header>
+
+    <main class="pt-11">
+        <section id="experience" class="thread pb-10" aria-labelledby="experience-title">
+            <SectionTitle id="experience-title" icon="clipboard">Experience</SectionTitle>
+            <ol class="mt-4 space-y-6">
+                {
+                    experience.map((job, i) => <JobCard job={job} id={`job-${i + 1}`} />)
+                }
+            </ol>
+        </section>
+
+        <section id="projects" class="thread pb-10" aria-labelledby="projects-title">
+            <SectionTitle id="projects-title" icon="file">Projects</SectionTitle>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2 sm:gap-6">
+                {projects.map((project) => <ProjectCard project={project} />)}
+            </div>
+
+            <div class="card mt-4 p-5 sm:mt-6">
+                <div class="flex items-center justify-between">
+                    <Icon name="github" size={22} />
+                    <a
+                        class="inline-flex items-center gap-1.5 text-[12.8px] text-dim transition-colors hover:text-ink"
+                        href={site.github} target="_blank" rel="noopener"
+                    >
+                        @{site.githubUser}
+                        <Icon name="external" size={14} />
+                    </a>
+                </div>
+                <GitHubChart client:visible user={site.githubUser} initial={contributions} />
+            </div>
+
+            <a
+                class="card lift mt-4 flex items-center justify-center gap-2 py-[11px] text-dim hover:text-ink sm:mt-6"
+                href={`${site.github}?tab=repositories`}
+                target="_blank"
+                rel="noopener"
+            >
+                <Icon name="github" size={14} />
+                View More Projects
+            </a>
+        </section>
+
+        <section id="technologies" aria-labelledby="technologies-title">
+            <SectionTitle id="technologies-title" icon="code">Tech Stack</SectionTitle>
+            <dl class="mt-4 text-[14.5px] leading-[25px]">
+                {
+                    techStack.map(({ label, items }) => (
+                        <div class="flex gap-5 py-1.5">
+                            <dt class="w-[124px] shrink-0 text-dim">{label}</dt>
+                            <dd>{items.join(", ")}</dd>
+                        </div>
+                    ))
+                }
+            </dl>
+        </section>
+
+        <section id="education" class="mt-10" aria-labelledby="education-title">
+            <SectionTitle id="education-title" icon="school">Education</SectionTitle>
+            <div class="card mt-4 p-4">
+                <div class="flex flex-wrap items-baseline justify-between gap-x-6">
+                    <h3 class="font-medium">{education.school}</h3>
+                    <p class="text-[14.5px] text-dim">{education.dates}</p>
+                </div>
+                <p class="text-[14.5px] text-dim italic">{education.degree}</p>
+                <ul class="mt-3 flex flex-wrap gap-1.5">
+                    {
+                        education.details.map((detail) => (
+                            <li class="rounded border border-edge bg-raised px-1.5 py-[3px] text-[12.8px] leading-[19px] text-dim">
+                                {detail}
+                            </li>
+                        ))
+                    }
+                </ul>
+            </div>
+        </section>
+
+        <section id="contact" class="mt-10" aria-labelledby="contact-title">
+            <SectionTitle id="contact-title" icon="contact">Contact</SectionTitle>
+            <ul class="mt-4 space-y-3 text-[15px] text-dim">
+                {
+                    site.email && (
+                        <li>
+                            <a class="inline-flex items-center gap-2.5 transition-colors hover:text-ink" href={`mailto:${site.email}`}>
+                                <span class="flex w-5 justify-center"><Icon name="mail" size={14} /></span>
+                                {site.email}
+                            </a>
+                        </li>
+                    )
+                }
+                <li>
+                    <a class="inline-flex items-center gap-2.5 transition-colors hover:text-ink" href={site.linkedin} target="_blank" rel="noopener">
+                        <span class="flex w-5 justify-center"><Icon name="linkedin" size={14} /></span>
+                        LinkedIn
+                    </a>
+                </li>
+            </ul>
+        </section>
+    </main>
+</Base>

@@ -1,0 +1,68 @@
+---
+import "../styles/global.css";
+import Background from "../components/Background";
+import { site } from "../data/site";
+
+interface Props {
+    title: string;
+    description: string;
+    image?: string;
+}
+
+const { title, description, image = "/og.png" } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const ogImage = new URL(image, Astro.site);
+const person = {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: site.name,
+    url: "https://www.milanwhite.com/",
+    jobTitle: site.headline,
+    sameAs: [site.github, site.linkedin],
+    affiliation: { "@type": "CollegeOrUniversity", name: "University of Toronto" },
+};
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{title}</title>
+        <meta name="description" content={description} />
+        <meta name="theme-color" content="#0d0d0d" />
+        <link rel="canonical" href={canonical} />
+        <link rel="icon" href="/favicon.ico" />
+        <link rel="sitemap" href="/sitemap-index.xml" />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content={site.name} />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={canonical} />
+        <meta property="og:image" content={ogImage} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <script is:inline type="application/ld+json" set:html={JSON.stringify(person)} />
+    </head>
+    <body>
+        <Background client:only="react" />
+        <div class="relative z-10 mx-auto w-full max-w-[688px] px-6">
+            <slot />
+            <footer
+                class="mt-12 flex justify-between gap-4 border-t border-raised pt-8 pb-16 text-[13.5px] text-dim"
+            >
+                <p class="italic">{site.name}</p>
+                <a class="transition-colors hover:text-ink" href={site.source} target="_blank" rel="noopener">Portfolio Source</a>
+            </footer>
+        </div>
+        <script>
+            import Lenis from "lenis";
+            import "lenis/dist/lenis.css";
+
+            if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                new Lenis({ autoRaf: true, anchors: true });
+            }
+        </script>
+    </body>
+</html>
