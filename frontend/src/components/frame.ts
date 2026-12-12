@@ -1,4 +1,4 @@
-const GAP = 1000 / 30 - 4;
+const GAP = 1000 / 20 - 4;
 
 let last = 0;
 let ids = 0;

@@ -30,6 +30,8 @@ export interface GradientASCIIProps extends Omit<HTMLAttributes<HTMLDivElement>,
   lightMode?: boolean;
   fontFamily?: string;
   dpr?: number;
+  maxPixels?: number;
+  onFallback?: (reveal: number) => void;
   style?: CSSProperties;
 }
 
@@ -57,6 +59,7 @@ type Settings = {
   lightMode: boolean;
   fontFamily: string;
   dpr?: number;
+  maxPixels: number;
 };
 
 type Program = { program: WebGLProgram; uniforms: Record<string, WebGLUniformLocation | null> };
@@ -121,6 +124,7 @@ uniform vec4 uTrail[24];
 uniform float uRadius;
 uniform vec4 uClicks[4];
 uniform int uClickEffect;
+uniform bool uInteractive;
 uniform float uIntro;
 uniform float uFrame;
 in vec2 vUv;
@@ -238,21 +242,23 @@ void main() {
   reveal = reveal * reveal * (3.0 - 2.0 * reveal);
 
   float scramble = 0.0;
-  for (int i = 0; i < 24; i++) {
-    vec4 point = uTrail[i];
-    if (point.z <= 0.0) continue;
-    vec2 d = p - point.xy;
-    scramble = max(scramble, point.z * exp(-dot(d, d) / (uRadius * uRadius)));
-  }
-  for (int i = 0; i < 4; i++) {
-    vec4 c = uClicks[i];
-    if (c.w <= 0.0) continue;
-    float d = length(p - c.xy);
-    if (uClickEffect == 1) {
-      scramble = max(scramble, exp(-pow((d - c.z * 0.75) / 0.06, 2.0)) * c.w);
-    } else if (uClickEffect == 2) {
-      float size = 0.08 + 0.22 * (1.0 - exp(-c.z * 5.0));
-      scramble = max(scramble, (1.0 - smoothstep(size * 0.6, size, d)) * c.w);
+  if (uInteractive) {
+    for (int i = 0; i < 24; i++) {
+      vec4 point = uTrail[i];
+      if (point.z <= 0.0) continue;
+      vec2 d = p - point.xy;
+      scramble = max(scramble, point.z * exp(-dot(d, d) / (uRadius * uRadius)));
+    }
+    for (int i = 0; i < 4; i++) {
+      vec4 c = uClicks[i];
+      if (c.w <= 0.0) continue;
+      float d = length(p - c.xy);
+      if (uClickEffect == 1) {
+        scramble = max(scramble, exp(-pow((d - c.z * 0.75) / 0.06, 2.0)) * c.w);
+      } else if (uClickEffect == 2) {
+        float size = 0.08 + 0.22 * (1.0 - exp(-c.z * 5.0));
+        scramble = max(scramble, (1.0 - smoothstep(size * 0.6, size, d)) * c.w);
+      }
     }
   }
   vec2 t = clamp(shape.xy * mix(0.7, 1.0, reveal), 0.0, 1.0);
@@ -513,6 +519,8 @@ const GradientASCII = ({
   lightMode = false,
   fontFamily = DEFAULT_FONT,
   dpr,
+  maxPixels = Infinity,
+  onFallback,
   className = '',
   style,
   ...rest
@@ -520,6 +528,8 @@ const GradientASCII = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wakeRef = useRef<(() => void) | null>(null);
+  const fallbackRef = useRef(onFallback);
+  fallbackRef.current = onFallback;
   const palette = (Array.isArray(colors) && colors.length ? colors : DEFAULT_COLORS).slice(0, MAX_COLORS);
   const settings: Settings = {
     colors: palette.length > 1 ? palette : [palette[0], palette[0]],
@@ -544,7 +554,8 @@ const GradientASCII = ({
     intro,
     lightMode,
     fontFamily: fontFamily || DEFAULT_FONT,
-    dpr
+    dpr,
+    maxPixels: Math.max(1, maxPixels)
   };
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -552,24 +563,45 @@ const GradientASCII = ({
   useEffect(() => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
-    const gl = canvas?.getContext('webgl2', {
+    if (!container || !canvas) return undefined;
+    const gl = canvas.getContext('webgl2', {
       alpha: true,
       premultipliedAlpha: true,
       antialias: false,
       depth: false,
-      stencil: false
+      stencil: false,
+      powerPreference: 'low-power',
+      failIfMajorPerformanceCaveat: Boolean(fallbackRef.current)
     });
-    if (!container || !canvas || !gl) return undefined;
+    if (!gl) {
+      fallbackRef.current?.(0);
+      return undefined;
+    }
+
+    if (fallbackRef.current) {
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      const renderer = info && String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+      if (renderer && /swiftshader|llvmpipe|softpipe|software rasterizer|basic render driver|\bwarp\b/i.test(renderer)) {
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        fallbackRef.current(0);
+        return undefined;
+      }
+    }
 
     const parallel = gl.getExtension('KHR_parallel_shader_compile');
     const field = link(gl, FIELD);
     const halo = link(gl, HALO);
     const blur = link(gl, BLUR);
     const composite = link(gl, COMPOSITE);
-    if (!field || !halo || !blur || !composite) return undefined;
+    if (!field || !halo || !blur || !composite) {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      fallbackRef.current?.(0);
+      return undefined;
+    }
     const programs = [field, halo, blur, composite];
     if (!parallel && !programs.every(item => resolve(gl, item))) {
       programs.forEach(item => gl.deleteProgram(item.program));
+      fallbackRef.current?.(0);
       return undefined;
     }
     const vao = gl.createVertexArray();
@@ -614,9 +646,21 @@ const GradientASCII = ({
     let grainClock = 0;
     let raf = 0;
     let last = 0;
+    let slowFrames = 0;
     let visible = true;
     let disposed = false;
+    let fallingBack = false;
     let ready = !parallel;
+    const compileStarted = performance.now();
+
+    const fallBack = () => {
+      const callback = fallbackRef.current;
+      if (!callback || disposed || fallingBack) return false;
+      fallingBack = true;
+      cancelFrame(raf);
+      callback(introClock);
+      return true;
+    };
 
     const linked = () =>
       !parallel || programs.every(item => gl.getProgramParameter(item.program, parallel.COMPLETION_STATUS_KHR));
@@ -690,7 +734,7 @@ const GradientASCII = ({
     };
 
     const draw = () => {
-      if (!ready) return;
+      if (!ready || fallingBack) return;
       const s = settingsRef.current;
       const aspect = view.width / view.height;
       syncAtlas();
@@ -712,10 +756,14 @@ const GradientASCII = ({
       gl.uniform1f(fu.uSoftness, s.softness);
       gl.uniform1f(fu.uFlow, s.flow);
       gl.uniform2f(fu.uSeed, s.variation * 3.17, s.variation * 1.91);
-      gl.uniform4fv(fu.uTrail, trailData);
-      gl.uniform1f(fu.uRadius, s.scrambleRadius);
-      gl.uniform4fv(fu.uClicks, clickData);
-      gl.uniform1i(fu.uClickEffect, s.clickEffect);
+      const interactive = !reduce && (s.mouseInteraction || s.clickEffect !== 0 || trail.length > 0 || clicks.length > 0);
+      gl.uniform1i(fu.uInteractive, Number(interactive));
+      if (interactive) {
+        gl.uniform4fv(fu.uTrail, trailData);
+        gl.uniform1f(fu.uRadius, s.scrambleRadius);
+        gl.uniform4fv(fu.uClicks, clickData);
+        gl.uniform1i(fu.uClickEffect, s.clickEffect);
+      }
       gl.uniform1f(fu.uIntro, introClock);
       gl.uniform1f(fu.uFrame, frameSeed);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -762,9 +810,11 @@ const GradientASCII = ({
       const s = settingsRef.current;
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
-      view.ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 2);
-      canvas.width = Math.max(1, Math.round(view.width * view.ratio));
-      canvas.height = Math.max(1, Math.round(view.height * view.ratio));
+      view.ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 2, Math.sqrt(s.maxPixels / (view.width * view.height)));
+      const width = Math.max(1, Math.round(view.width * view.ratio));
+      const height = Math.max(1, Math.round(view.height * view.ratio));
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
       sizeTarget(
         gl,
         fieldTarget,
@@ -811,20 +861,24 @@ const GradientASCII = ({
 
     const frame = (now: number) => {
       raf = 0;
-      if (disposed || !visible || document.hidden) return;
+      if (disposed || fallingBack || !visible || document.hidden) return;
       if (!ready) {
         if (!gl.isContextLost() && !linked()) {
+          if (now - compileStarted > 1_200 && fallBack()) return;
           raf = nextFrame(frame);
           return;
         }
         if (!programs.every(item => resolve(gl, item))) {
-          dispose();
+          if (!fallBack()) dispose();
           return;
         }
         ready = true;
       }
       const s = settingsRef.current;
-      const dt = last ? clamp((now - last) / 1000, 0.001, 0.05) : 1 / 60;
+      const elapsed = last ? (now - last) / 1000 : 0;
+      slowFrames = elapsed > 0.08 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+      if (slowFrames >= 8 && fallBack()) return;
+      const dt = elapsed ? clamp(elapsed, 0.001, 0.1) : 1 / 60;
       last = now;
       if (!reduce) {
         time += dt * s.speed * 0.5;
@@ -832,11 +886,11 @@ const GradientASCII = ({
       }
       if (introClock < 1) introClock = Math.min(1, introClock + dt / INTRO_SECONDS);
       grainClock += dt;
-      if (!reduce && grainClock > 1 / 24) {
-        grainClock = 0;
+      if (!reduce && grainClock >= 1 / 15) {
+        grainClock %= 1 / 15;
         frameSeed = (frameSeed + 1) % 97;
       }
-      updateInput(dt);
+      if (trail.length || clicks.length) updateInput(dt);
       draw();
       const busy = !reduce || introClock < 1 || clicks.length > 0 || trail.length > 0;
       if (busy) raf = nextFrame(frame);
@@ -844,7 +898,7 @@ const GradientASCII = ({
     };
 
     function wake() {
-      if (!raf && !disposed && visible && !document.hidden) raf = nextFrame(frame);
+      if (!raf && !disposed && !fallingBack && visible && !document.hidden) raf = nextFrame(frame);
     }
 
     const locate = (event: PointerEvent) => {
@@ -858,9 +912,10 @@ const GradientASCII = ({
     };
 
     const onPointerMove = (event: PointerEvent) => {
-      locate(event);
       const s = settingsRef.current;
-      if (!pointer.inside || !s.mouseInteraction || reduce) return;
+      if (!s.mouseInteraction || reduce) return;
+      locate(event);
+      if (!pointer.inside) return;
       const head = trail[0];
       const gap = head ? Math.hypot(pointer.x - head.x, pointer.y - head.y) : Infinity;
       if (gap < TRAIL_STEP) return;
@@ -877,9 +932,10 @@ const GradientASCII = ({
     };
 
     const onPointerDown = (event: PointerEvent) => {
-      locate(event);
       const s = settingsRef.current;
-      if (!pointer.inside || !s.clickEffect || reduce) return;
+      if (!s.clickEffect || reduce) return;
+      locate(event);
+      if (!pointer.inside) return;
       clicks.unshift({ x: pointer.x, y: pointer.y, age: 0 });
       if (clicks.length > MAX_CLICKS) clicks.pop();
       wake();
@@ -887,8 +943,11 @@ const GradientASCII = ({
 
     const onVisibility = () => {
       last = 0;
+      slowFrames = 0;
       wake();
     };
+
+    const onContextLost = () => { fallBack(); };
 
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(container);
@@ -903,6 +962,7 @@ const GradientASCII = ({
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
+    canvas.addEventListener('webglcontextlost', onContextLost);
     resize();
     wakeRef.current = wake;
 
@@ -916,6 +976,7 @@ const GradientASCII = ({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('visibilitychange', onVisibility);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
       [fieldTarget, haloA, haloB].forEach(target => {
         target.textures.forEach(texture => gl.deleteTexture(texture));
         gl.deleteFramebuffer(target.framebuffer);
