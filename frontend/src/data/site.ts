@@ -30,7 +30,7 @@ export type Job = {
 export const experience: Job[] = [
     {
         company: "Xplode",
-        role: "Junior ML Backend Engineer",
+        role: "ML Backend Engineer Co-op",
         dates: "May 2026 - Aug 2026",
         logo: xplode,
         points: [
@@ -60,7 +60,7 @@ export const experience: Job[] = [
         points: [
             "Built and run the platform 10+ buyers use to follow their cars from auction to delivery.",
             "Built the Flask and PostgreSQL API, the React front end and AWS Cognito sign-in.",
-            "Cut thumbnail sizes by 95% across 12,000+ photos by switching to WebP.",
+            "Cut thumbnail sizes by 95% across 20,000+ photos by switching to WebP.",
         ],
     },
     {

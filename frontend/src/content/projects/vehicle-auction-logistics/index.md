@@ -1,6 +1,6 @@
 ---
 title: Vehicle Auction Logistics Platform
-summary: The production platform OST Service runs on. Staff manage 500+ cars and $5M+ in inventory, and buyers log in to track their own vehicles, photos and shipping documents.
+summary: The production platform OST Service runs on. Staff manage 650+ cars and CAD $5M+ in inventory, and buyers log in to track their own vehicles, photos and shipping documents.
 order: 1
 size: wide
 stack: [React, TypeScript, Flask, PostgreSQL, AWS]
