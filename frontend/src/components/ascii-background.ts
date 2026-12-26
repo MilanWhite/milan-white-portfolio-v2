@@ -105,6 +105,10 @@ function pack(r: number, g: number, b: number) {
         (Math.min(255, Math.max(0, g)) << 8) | Math.min(255, Math.max(0, r));
 }
 
+const MOBILE_MAX_WIDTH = 639;
+const DESKTOP_CENTER_ALPHA = 0.2;
+const MOBILE_CENTER_ALPHA = 0.68;
+
 export function animateAsciiBackground(canvas: HTMLCanvasElement, reveal = 0) {
     // Rasterize a small image on the CPU and submit it once. This path also
     // runs when the browser has no accelerated graphics context.
@@ -129,6 +133,15 @@ export function animateAsciiBackground(canvas: HTMLCanvasElement, reveal = 0) {
     let animationId = 0;
     let last = 0;
     let elapsed = (reducedMotion.matches ? 1 : clamp(reveal)) * INTRO_SECONDS;
+
+    function updateOpacity() {
+        if (!width || !canvas.width) return;
+        const centerAlpha = width <= MOBILE_MAX_WIDTH ? MOBILE_CENTER_ALPHA : DESKTOP_CENTER_ALPHA;
+        opacity = Float32Array.from({ length: canvas.width }, (_, x) => {
+            const distance = Math.abs((x + 0.5) / canvas.width - 0.5) * width;
+            return 0.6 * mix(centerAlpha, 1, clamp((distance - 340) / 220));
+        });
+    }
 
     function updateField(time: number, intro: number) {
         const aspect = width / height;
@@ -295,10 +308,7 @@ export function animateAsciiBackground(canvas: HTMLCanvasElement, reveal = 0) {
         });
         // Match the backdrop's opacity and content mask inside the bitmap.
         // This lets the browser composite one opaque surface on this path.
-        opacity = Float32Array.from({ length: canvas.width }, (_, x) => {
-            const distance = Math.abs((x + 0.5) / canvas.width - 0.5) * width;
-            return 0.6 * mix(0.2, 1, clamp((distance - 340) / 220));
-        });
+        updateOpacity();
 
         const columns = Math.ceil(width / CELL_WIDTH);
         const rows = Math.ceil(height / CELL_HEIGHT);

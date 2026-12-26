@@ -40,13 +40,20 @@ section {
 
 .backdrop {
     @apply pointer-events-none fixed inset-0;
+    --backdrop-center-alpha: 0.2;
     mask-image: linear-gradient(
         to right,
         #000 calc(50% - 560px),
-        rgb(0 0 0 / 0.2) calc(50% - 340px),
-        rgb(0 0 0 / 0.2) calc(50% + 340px),
+        rgb(0 0 0 / var(--backdrop-center-alpha)) calc(50% - 340px),
+        rgb(0 0 0 / var(--backdrop-center-alpha)) calc(50% + 340px),
         #000 calc(50% + 560px)
     );
+}
+
+@media (max-width: 639px) {
+    .backdrop {
+        --backdrop-center-alpha: 0.68;
+    }
 }
 
 .backdrop[data-ascii-raster] {
